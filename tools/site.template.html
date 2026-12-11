@@ -55,6 +55,35 @@ a{color:var(--accent)}
 .tabs a[aria-current="page"]{background:var(--chalk);color:var(--board-2);border-color:var(--chalk);font-weight:700}
 .tabs a:hover{color:var(--chalk)}
 .tabs a.ext{border-style:dashed}
+/* 行事曆 */
+.cal-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.cal-bar b{font-size:20px;min-width:120px;text-align:center}
+.cal-bar button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer}
+.cal-leg{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:0 0 10px}
+.cal-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .wd{font-size:12px;color:var(--muted);text-align:center;padding:2px 0}
+.cal .day{min-height:92px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:4px 5px;font-size:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.cal .day.out{opacity:.35}
+.cal .day.today{border:2px solid var(--hl)}
+.cal .day.sel{outline:2px solid var(--accent)}
+.cal .n{font-weight:700;font-size:13px}
+.cal .ev{display:block;border-radius:5px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;text-decoration:none;line-height:1.5}
+.cal .more{color:var(--muted)}
+.ev.t-train{background:#2f6fb0}.ev.t-due{background:#B5452F}.ev.t-fest{background:#c9932f}.ev.t-new{background:#24503E}
+.cal-leg .t-train{background:#2f6fb0}.cal-leg .t-due{background:#B5452F}.cal-leg .t-fest{background:#c9932f}.cal-leg .t-new{background:#24503E}
+.cal-list{list-style:none;margin:14px 0 0;padding:0}
+.cal-list li{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:start}
+.cal-list .dd{font-weight:700;color:var(--accent);font-size:14px}
+.cal-list .dd small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.cal-list .tg{display:inline-block;font-size:11.5px;color:#fff;border-radius:999px;padding:0 8px;margin-right:6px}
+.cal-list a{color:var(--ink)}
+.cal-hide{font-size:13px;color:var(--muted);margin-top:6px}
+@media (max-width:640px){
+  .cal .day{min-height:52px;padding:3px}
+  .cal .ev{font-size:0;height:6px;padding:0;border-radius:3px}
+  .cal .more{font-size:10px}
+}
 
 main.wrap{padding-block:24px 56px}
 .sec-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin:0 0 14px}
@@ -187,7 +216,7 @@ footer .wrap{padding-block:18px 28px;display:flex;flex-wrap:wrap;justify-content
     <div class="ans-row"><input id="pw" class="ans" type="text" placeholder="輸入答案後按 Enter" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" required><span class="ok" id="q1ok" hidden>✓</span></div>
     <label for="pw2">2. 公司名稱叫什麼？</label>
     <input id="pw2" class="ans" type="text" placeholder="請輸入答案" autocomplete="off" autocapitalize="off" spellcheck="false" required>
-    <label class="remember" for="remember"><input id="remember" type="checkbox" checked> 記住這台裝置 30 天，期間免輸入</label>
+    <div class="remember">✅ 登入後這台裝置會記住 30 天，期間免輸入（共用電腦請按「登出」）</div>
     <p class="dest" id="dest">登入後前往：<b id="destName">首頁</b>（可點上方選單切換）</p>
     <button type="submit" id="gateBtn">進入資訊網</button>
     <p id="gateMsg" role="alert"></p>
@@ -220,6 +249,7 @@ footer .wrap{padding-block:18px 28px;display:flex;flex-wrap:wrap;justify-content
 const CATS=[
   {k:"home",n:"首頁"},
   {k:"news",n:"研習活動",h:"線上研習、備課場次與報名連結"},
+  {k:"cal",n:"📅 行事曆",h:"研習場次、申請期限、節慶與新資源，一張月曆看清楚"},
   {k:"book",n:"教材評選",h:"教材介紹、評選資訊、審查執照與相關商品"},
   {k:"digital",n:"數位與 AI",h:"康軒官方數位平台、出題工具、電子書與影音頻道"},
   {k:"fest",n:"節慶資源",h:"依節日整理的學習單、PPT、歌曲、影片與繪本"},
@@ -300,6 +330,55 @@ function renderFest(){
   </section>`;
 }
 
+/* ============ 行事曆 ============ */
+const CAL_T={train:"研習",due:"申請期限",fest:"節慶",new:"新資源"};
+let calYM=null, calSel=null;
+function calEvents(){
+  const ev=[], pad=n=>String(n).padStart(2,"0"), ymd=(y,m,d)=>`${y}-${pad(m)}-${pad(d)}`;
+  ITEMS.forEach(it=>{
+    const s=it.s||"", y=+it.d.slice(0,4), pm=+it.d.slice(5,7), lk="#"+(it.c==="fest"?"fest-"+it.f:it.c);
+    let used=false;
+    const tm=s.match(/時間：\s*(\d{1,2})\/(\d{1,2})(?:（(.)）)?\s*([\d:：–\-~～]+)?/);
+    if(tm){const m=+tm[1],yy=(m<pm-6)?y+1:y;ev.push({d:ymd(yy,m,+tm[2]),t:"train",x:it.t,h:tm[4]||"",k:lk});used=true;}
+    const ap=s.match(/申請期間：\s*(\d{2,3})\/(\d{1,2})\/(\d{1,2})\s*[–\-~～]\s*(\d{2,3})\/(\d{1,2})\/(\d{1,2})/);
+    if(ap){ev.push({d:ymd(+ap[1]+1911,+ap[2],+ap[3]),t:"due",x:it.t+"（開始申請）",k:lk});ev.push({d:ymd(+ap[4]+1911,+ap[5],+ap[6]),t:"due",x:it.t+"（申請截止）",k:lk});used=true;}
+    if(!used||it.c!=="news") ev.push({d:it.d,t:"new",x:it.t,k:lk});
+  });
+  const ys=new Set(ev.map(e=>+e.d.slice(0,4))); ys.add(NOW.getFullYear()); ys.add(NOW.getFullYear()+1);
+  FESTS.forEach(f=>{const m=String(f.when||"").match(/^(\d{1,2})\s*月\s*(\d{1,2})\s*日$/);if(m)ys.forEach(y=>ev.push({d:ymd(y,+m[1],+m[2]),t:"fest",x:f.n+" "+f.en,k:"#fest-"+f.k}));});
+  return ev.sort((a,b)=>a.d.localeCompare(b.d));
+}
+function renderCal(){
+  if(!calYM) calYM=[NOW.getFullYear(),NOW.getMonth()+1];
+  const [y,m]=calYM, pad=n=>String(n).padStart(2,"0"), ym=`${y}-${pad(m)}`;
+  const all=calEvents(), first=new Date(y,m-1,1), start=new Date(y,m-1,1-first.getDay());
+  const todayS=`${NOW.getFullYear()}-${pad(NOW.getMonth()+1)}-${pad(NOW.getDate())}`;
+  const lunar=FESTS.filter(f=>f.m.includes(m)&&!/^\d{1,2}\s*月\s*\d{1,2}\s*日$/.test(f.when||""));
+  let cells="";
+  for(let i=0;i<42;i++){
+    const dt=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i), ds=`${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
+    if(i>=35&&dt.getMonth()!==m-1) break;
+    const es=all.filter(e=>e.d===ds);
+    cells+=`<div class="day${dt.getMonth()!==m-1?" out":""}${ds===todayS?" today":""}${ds===calSel?" sel":""}" data-d="${ds}"><span class="n">${dt.getDate()}</span>${es.slice(0,3).map(e=>`<a class="ev t-${e.t}" href="${e.k}" title="${esc(e.x)}">${esc(e.x)}</a>`).join("")}${es.length>3?`<span class="more">+${es.length-3}</span>`:""}</div>`;
+  }
+  const list=all.filter(e=>calSel?e.d===calSel:e.d.startsWith(ym));
+  view.innerHTML=`<section><div class="sec-head"><h2>行事曆</h2><p>研習場次、申請期限、節慶與新資源</p></div>
+  <div class="cal-bar"><button data-cm="-1">◀ 上個月</button><b>${y} 年 ${m} 月</b><button data-cm="1">下個月 ▶</button><button data-cm="0">回到本月</button></div>
+  <div class="cal-leg">${Object.entries(CAL_T).map(([k,n])=>`<span><i class="t-${k}"></i>${n}</span>`).join("")}</div>
+  ${lunar.length?`<p class="cal-hide">🏮 本月還有農曆節日：${lunar.map(f=>`<a href="#fest-${f.k}">${f.n}（${esc(f.when)}）</a>`).join("、")}</p>`:""}
+  <div class="cal">${"日一二三四五六".split("").map(w=>`<div class="wd">${w}</div>`).join("")}${cells}</div>
+  <h3 style="margin:18px 0 0">${calSel?`${+calSel.slice(5,7)}/${+calSel.slice(8)} 的活動 <button data-cm="clear" style="font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:2px 10px;cursor:pointer">看整個月</button>`:`${m} 月清單`}</h3>
+  ${list.length?`<ul class="cal-list">${list.map(e=>{const d=new Date(e.d+"T00:00");return `<li><span class="dd">${d.getMonth()+1}/${d.getDate()}<small>週${"日一二三四五六"[d.getDay()]}</small></span><span><span class="tg ev t-${e.t}" style="display:inline-block">${CAL_T[e.t]}</span><a href="${e.k}">${esc(e.x)}</a>${e.h?`<small style="color:var(--muted)">　${esc(e.h)}</small>`:""}</span></li>`}).join("")}</ul>`:`<p class="empty">${calSel?"這天沒有活動":"這個月還沒有活動，可以看看上個月或下個月"}</p>`}
+  <p class="cal-hide">研習日期以報名頁公告為準；點活動名稱看詳細內容與報名連結。</p></section>`;
+}
+document.addEventListener("click",e=>{
+  if(!e.target.closest||!document.querySelector(".cal-bar")) return;
+  const b=e.target.closest("[data-cm]");
+  if(b){const v=b.dataset.cm;if(v==="clear")calSel=null;else if(v==="0"){calYM=null;calSel=null;}else{let [y,m]=calYM;m+=+v;if(m<1){m=12;y--;}if(m>12){m=1;y++;}calYM=[y,m];calSel=null;}renderCal();return;}
+  const d=e.target.closest(".cal .day");
+  if(d&&!e.target.closest("a.ev")){calSel=calSel===d.dataset.d?null:d.dataset.d;renderCal();}
+});
+
 function renderContact(){
   view.innerHTML=CONTACT;
 }
@@ -324,7 +403,7 @@ function route(){
   if(h.startsWith("fest-")){anchor=h;h="fest";}
   if(!CATS.some(c=>c.k===h)) h="home";
   setTab(h);
-  if(h==="home")renderHome(); else if(h==="fest")renderFest(); else if(h==="contact")renderContact(); else renderCat(h);
+  if(h==="home")renderHome(); else if(h==="cal")renderCal(); else if(h==="fest")renderFest(); else if(h==="contact")renderContact(); else renderCat(h);
   if(anchor){const el=document.getElementById(anchor); if(el) el.scrollIntoView();} else window.scrollTo(0,0);
 }
 function setTab(k){document.querySelectorAll(".tabs a").forEach(a=>{if(a.dataset.k===k){a.setAttribute("aria-current","page");a.scrollIntoView({block:"nearest",inline:"center"});}else a.removeAttribute("aria-current");});}
@@ -396,7 +475,7 @@ $("#gateForm").addEventListener("submit",async e=>{
   btn.disabled=true;msg.textContent="";
   try{
     const data=await unlock(a1,a2);
-    if($("#remember").checked){try{localStorage.setItem(KEY,JSON.stringify({a:[a1,a2],exp:Date.now()+KEEP_DAYS*864e5}));}catch(err){}}
+    try{localStorage.setItem(KEY,JSON.stringify({a:[a1,a2],exp:Date.now()+KEEP_DAYS*864e5}));}catch(err){}
     openSite(data);
   }catch(err){
     msg.textContent=window.crypto&&crypto.subtle?"答案不對喔，再想想看！兩題都要答對，想不起來可以 LINE 問我們。":"這個瀏覽器無法開啟加密內容，請改用 Chrome、Safari 或 LINE 內建瀏覽器。";
