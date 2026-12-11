@@ -196,7 +196,7 @@ footer .wrap{padding-block:18px 28px;display:flex;flex-wrap:wrap;justify-content
     <div class="ans-row"><input id="pw" class="ans" type="text" placeholder="輸入答案後按 Enter" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" required><span class="ok" id="q1ok" hidden>✓</span></div>
     <label for="pw2">2. 公司名稱叫什麼？</label>
     <input id="pw2" class="ans" type="text" placeholder="請輸入答案" autocomplete="off" autocapitalize="off" spellcheck="false" required>
-    <label class="remember" for="remember"><input id="remember" type="checkbox" checked> 記住這台裝置 30 天，期間免輸入</label>
+    <div class="remember">✅ 登入後這台裝置會記住 30 天，期間免輸入（共用電腦請按「登出」）</div>
     <p class="dest" id="dest">登入後前往：<b id="destName">首頁</b>（可點上方選單切換）</p>
     <button type="submit" id="gateBtn">進入資訊網</button>
     <p id="gateMsg" role="alert"></p>
@@ -405,7 +405,7 @@ $("#gateForm").addEventListener("submit",async e=>{
   btn.disabled=true;msg.textContent="";
   try{
     const data=await unlock(a1,a2);
-    if($("#remember").checked){try{localStorage.setItem(KEY,JSON.stringify({a:[a1,a2],exp:Date.now()+KEEP_DAYS*864e5}));}catch(err){}}
+    try{localStorage.setItem(KEY,JSON.stringify({a:[a1,a2],exp:Date.now()+KEEP_DAYS*864e5}));}catch(err){}
     openSite(data);
   }catch(err){
     msg.textContent=window.crypto&&crypto.subtle?"答案不對喔，再想想看！兩題都要答對，想不起來可以 LINE 問我們。":"這個瀏覽器無法開啟加密內容，請改用 Chrome、Safari 或 LINE 內建瀏覽器。";
